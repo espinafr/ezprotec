@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EzChat/EzChat.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EzChat.Tests/EzChat.Tests.csproj" />
+  </Folder>
+</Solution>

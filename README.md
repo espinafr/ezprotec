@@ -1,0 +1,61 @@
+# EzChat
+
+Chat para a rede interna, com criptografia de ponta a ponta e janelas que não aparecem em capturas de tela.
+Um único `.exe` nativo, com o .NET embutido. Não há servidor: os computadores falam direto entre si.
+
+## Usar
+
+1. Copie `dist\EzChat.exe` para cada PC (Windows 10 2004 ou mais novo, 64 bits) e abra.
+2. Informe seu nome. Se o Firewall do Windows perguntar, permita em **redes privadas**.
+3. Quem está com o EzChat aberto aparece em "Outras pessoas na rede". Dois cliques abrem a conversa;
+   ao enviar a primeira mensagem, a pessoa entra nos seus contatos.
+4. Clique em **Verificar** e compare o código com a pessoa, pessoalmente ou por telefone.
+
+Fechar a janela deixa o programa perto do relógio, recebendo mensagens. Para encerrar: Sistema > Sair.
+Mensagens para quem está off-line ficam guardadas no seu PC e seguem quando os dois estiverem abertos.
+
+### Alguém não aparece
+
+A busca usa UDP 48800 (broadcast) e a conversa usa TCP 48801. Se o aviso do firewall foi recusado,
+rode uma vez em um PowerShell **como administrador**, ajustando o caminho:
+
+```powershell
+New-NetFirewallRule -DisplayName EzChat -Direction Inbound -Action Allow -Program "C:\EzChat\EzChat.exe" -Profile Private,Domain -RemoteAddress LocalSubnet
+```
+
+Entre sub-redes ou VLANs diferentes o broadcast não passa: use Sistema > Conectar por endereço IP
+(e troque `LocalSubnet` pela faixa da outra rede). Wi-Fi com "isolamento de clientes" impede a conexão.
+
+## Segurança
+
+| Item | Como é feito |
+|---|---|
+| Identidade | ECDSA P-256, criada em cada PC no primeiro uso |
+| Conexão | ECDH P-256 com chaves descartáveis, HKDF-SHA256, AES-256-GCM; sigilo futuro por conexão |
+| No disco | Histórico e contatos em AES-256-GCM; chaves protegidas pelo DPAPI da conta do Windows |
+| Captura | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` em toda janela, diálogo e menu; se o Windows recusar, o conteúdo é ocultado |
+| Rede | Só aceita endereços privados (10.x, 172.16-31.x, 192.168.x, 169.254.x) |
+
+O que isso **não** cobre:
+
+- Foto da tela com o celular, ou um programa malicioso rodando no próprio PC.
+- Antes de verificar o código, um intermediário na rede ou alguém usando o nome de um colega. Por isso a verificação importa.
+- Metadados: quem observa a rede vê que dois PCs conversam, só não vê o conteúdo nem os nomes.
+- O protocolo é próprio, feito com algoritmos padrão, e não passou por auditoria externa.
+
+Em suporte remoto (AnyDesk, TeamViewer), quem acessa não vai enxergar o EzChat. É o efeito esperado.
+
+Os dados ficam em `%LOCALAPPDATA%\EzChat`. Apagar essa pasta cria outra identidade, e os colegas verão um contato novo.
+
+## Desenvolver
+
+```powershell
+dotnet test
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File publicar.ps1
+```
+
+`EzChat.exe --perfil teste` abre um segundo usuário no mesmo PC.
+Em compilações Debug, `EZCHAT_DEBUG_ALLOW_CAPTURE=1` desliga a proteção para fotografar a interface; isso não existe na Release.
