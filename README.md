@@ -1,46 +1,76 @@
-# EzChat
+# EzProtec
 
 Chat para a rede interna, com criptografia de ponta a ponta e janelas que não aparecem em capturas de tela.
 Um único `.exe` nativo, com o .NET embutido. Não há servidor: os computadores falam direto entre si.
 
 ## Usar
 
-1. Copie `dist\EzChat.exe` para cada PC (Windows 10 2004 ou mais novo, 64 bits) e abra.
-2. Informe seu nome. Se o Firewall do Windows perguntar, permita em **redes privadas**.
-3. Quem está com o EzChat aberto aparece em "Outras pessoas na rede". Dois cliques abrem a conversa;
+1. Copie `dist\EzProtec.exe` para cada PC (Windows 10 2004 ou mais novo, 64 bits) e abra.
+2. Crie um PIN de 4 a 8 números e informe seu nome. Se o Firewall do Windows perguntar, permita em **redes privadas**.
+3. Quem está com o EzProtec aberto aparece em "Outras pessoas na rede". Dois cliques abrem a conversa;
    ao enviar a primeira mensagem, a pessoa entra nos seus contatos.
 4. Clique em **Verificar** e compare o código com a pessoa, pessoalmente ou por telefone.
 
 Fechar a janela deixa o programa perto do relógio, recebendo mensagens. Para encerrar: Sistema > Sair.
-O ícone ali ganha um ponto vermelho quando há algo não lido. As notificações do Windows vêm desligadas,
-porque aparecem em capturas de tela; para ligar, marque Sistema > Mostrar notificações do Windows.
+O programa não fica na barra de tarefas: minimizar também o esconde perto do relógio. O ícone ali ganha um ponto vermelho
+quando há algo não lido, e o Windows mostra uma notificação. Notificações aparecem em capturas de tela, por isso não trazem nome
+nem texto; para desligar, desmarque Sistema > Mostrar notificações do Windows.
 Mensagens para quem está off-line ficam guardadas no seu PC e seguem quando os dois estiverem abertos.
+
+### PIN
+
+O PIN é pedido sempre que o EzProtec é aberto (não ao voltar do ícone perto do relógio). Para trocar, use Sistema > Alterar PIN.
+Quem esquecer só pode redefinir, e isso **apaga** histórico, contatos, grupos, arquivos e configurações deste computador.
+
+### Grupos
+
+Sistema > Novo grupo. Só quem criou muda o nome e os participantes, até 50 pessoas; qualquer um pode sair.
+Não há servidor: cada mensagem vai direto para cada pessoa, e quem está off-line recebe quando ela e quem escreveu estiverem abertos.
+Os participantes precisam alcançar uns aos outros na rede.
+
+### Imagens e arquivos
+
+Clique em **Anexar**, arraste para a conversa ou cole com Ctrl+V. O limite é de 200 MB por arquivo.
+Imagens de até 10 MB vindas de contatos e grupos aparecem na conversa; o resto só é baixado ao clicar em **Salvar**, com quem enviou on-line.
+O arquivo salvo fica fora do EzProtec, sem criptografia.
 
 ### Comandos
 
-Digite na conversa: `/ajuda`, `/pong`, `/recorde` ou `/verificar`. Para enviar um texto que começa com barra, use `//`.
+Digite na conversa: `/ajuda`, `/pong`, `/recorde`, `/verificar` ou `/atualizar`. Para enviar um texto que começa com barra, use `//`.
 
 `/pong` convida a pessoa para uma partida em outra janela. Mouse, setas ou W/S movem a raquete, e ganha quem fizer 7 pontos.
 O recorde é a maior troca de bola com cada contato. Os dois precisam da versão 0.2.0 ou mais nova.
 
-### Atualizar um PC que já tem o EzChat
+### Atualizações
 
-Com o EzChat antigo aberto, abra o `EzChat.exe` novo (de um pen drive ou pasta compartilhada) e clique em **Atualizar**.
-Ele troca o programa no mesmo lugar e reabre. Nome, contatos e conversas continuam.
-A partir da 0.2.0, funciona também com o antigo fechado.
+O EzProtec procura versões novas neste repositório do GitHub ao abrir e a cada 6 horas, e baixa sozinho.
+A troca acontece quando ele está escondido perto do relógio, sem janelas abertas; para não esperar, clique no aviso no rodapé
+ou use Ajuda > Procurar atualização. Nome, contatos e conversas continuam, e o PIN não é pedido de novo nesse reinício.
+
+Em PCs sem internet, abra o `EzProtec.exe` novo com o antigo aberto e clique em **Atualizar**.
+
+**Vindo do EzChat:** é o mesmo programa, com o nome antigo. Faça como acima: contatos e conversas são trazidos, e o `EzChat.exe` vira `EzProtec.exe`
+na mesma pasta. O Windows pode pedir a permissão de rede outra vez, e atalhos para o `EzChat.exe` precisam ser refeitos.
 
 ### Navegador protegido
 
 Sistema > Navegador protegido abre páginas em uma janela que não aparece em capturas. Usa o Edge WebView2 do próprio
 Windows (já vem no 11; em alguns PCs com Windows 10 precisa ser instalado). Digite um endereço ou uma busca.
-Páginas não podem usar câmera, microfone, localização nem notificações. O login fica salvo em `%LOCALAPPDATA%\EzChat\navegador`.
+Páginas não podem usar câmera, microfone, localização nem notificações. 
+Os logins podem ser tratados de dois jeitos, em Sistema > Usar navegador em modo privado:
+
+- **Desmarcado (padrão):** os logins ficam salvos. Com o navegador fechado, cookies e histórico ficam em um arquivo cifrado com o PIN.
+  Com ele aberto, ficam em uma pasta comum protegida só pela conta do Windows; um programa malicioso no PC poderia lê-los.
+- **Marcado:** apaga tudo o que estava salvo, e nada novo é guardado depois de fechar. Arquivos baixados continuam no PC.
+
+Sistema > Apagar logins do navegador limpa os dados sem mudar o modo.
 Diálogos do próprio Windows, como o de escolher um arquivo para enviar, não são protegidos.
 
 ### Corrigir hora
 
 Sistema > Corrigir hora muda o relógio do Windows para 19h. Clicar de novo volta para a hora original mais o tempo que passou.
-O Windows pede confirmação de administrador no primeiro uso a cada vez que o EzChat é aberto.
-Fechar o EzChat **não** desfaz a mudança: a opção continua marcada e pode ser desfeita depois, até após reiniciar o PC.
+O Windows pede confirmação de administrador no primeiro uso a cada vez que o EzProtec é aberto.
+Fechar o EzProtec **não** desfaz a mudança: a opção continua marcada e pode ser desfeita depois, até após reiniciar o PC.
 Enquanto a hora está mudada, as mensagens enviadas e os outros programas também usam a hora alterada.
 
 ### Alguém não aparece
@@ -49,7 +79,7 @@ A busca usa UDP 48800 (broadcast) e a conversa usa TCP 48801. Se o aviso do fire
 rode uma vez em um PowerShell **como administrador**, ajustando o caminho:
 
 ```powershell
-New-NetFirewallRule -DisplayName EzChat -Direction Inbound -Action Allow -Program "C:\EzChat\EzChat.exe" -Profile Private,Domain -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName EzProtec -Direction Inbound -Action Allow -Program "C:\EzProtec\EzProtec.exe" -Profile Private,Domain -RemoteAddress LocalSubnet
 ```
 
 Entre sub-redes ou VLANs diferentes o broadcast não passa: use Sistema > Conectar por endereço IP
@@ -61,45 +91,21 @@ Entre sub-redes ou VLANs diferentes o broadcast não passa: use Sistema > Conect
 |---|---|
 | Identidade | ECDSA P-256, criada em cada PC no primeiro uso |
 | Conexão | ECDH P-256 com chaves descartáveis, HKDF-SHA256, AES-256-GCM; sigilo futuro por conexão |
-| No disco | Histórico e contatos em AES-256-GCM; chaves protegidas pelo DPAPI da conta do Windows |
+| Grupos | Mensagem cifrada para cada pessoa; lista de participantes assinada por quem criou |
+| No disco | Histórico, contatos, configurações e arquivos em AES-256-GCM; a chave exige o PIN (PBKDF2) **e** a conta do Windows (DPAPI) |
+| Atualização | HTTPS, só deste repositório, com o SHA-256 informado pelo GitHub |
 | Captura | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` em toda janela, diálogo e menu; se o Windows recusar, o conteúdo é ocultado |
 | Rede | Só aceita endereços privados (10.x, 172.16-31.x, 192.168.x, 169.254.x) |
 
 O que isso **não** cobre:
 
-- Foto da tela com o celular, ou um programa malicioso rodando no próprio PC.
+- Foto da tela com o celular, ou um programa malicioso rodando no próprio PC enquanto o EzProtec está aberto.
+- Um PIN curto contra quem já controla sua conta do Windows: ele pode testar as combinações. Oito números resistem bem mais que quatro.
+- Os logins do navegador protegido, que ficam no formato do próprio Edge, sem o PIN.
 - Antes de verificar o código, um intermediário na rede ou alguém usando o nome de um colega. Por isso a verificação importa.
 - Metadados: quem observa a rede vê que dois PCs conversam, só não vê o conteúdo nem os nomes.
 - O protocolo é próprio, feito com algoritmos padrão, e não passou por auditoria externa.
 
-Em suporte remoto (AnyDesk, TeamViewer), quem acessa não vai enxergar o EzChat. É o efeito esperado.
+Em suporte remoto (AnyDesk, TeamViewer), quem acessa não vai enxergar o EzProtec. É o efeito esperado.
 
-Os dados ficam em `%LOCALAPPDATA%\EzChat`. Apagar essa pasta cria outra identidade, e os colegas verão um contato novo.
-
-## Desenvolver
-
-Para a atualização ser oferecida, aumente `<Version>` em `src/EzChat/EzChat.csproj` antes de publicar.
-A versão atual fica em `dist`, e a anterior é guardada em `dist\<versão>`.
-
-```powershell
-dotnet test
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File publicar.ps1
-```
-
-### Lançar uma versão no GitHub
-
-Aumente `<Version>` no `EzChat.csproj`, faça o commit e envie a tag com o mesmo número. O GitHub testa, compila e anexa o `EzChat.exe` à Release:
-
-```powershell
-git tag v0.3.0
-```
-
-```powershell
-git push origin main v0.3.0
-```
-
-`EzChat.exe --perfil teste` abre um segundo usuário no mesmo PC.
-Em compilações Debug, `EZCHAT_DEBUG_ALLOW_CAPTURE=1` desliga a proteção para fotografar a interface; isso não existe na Release.
+Os dados ficam em `%LOCALAPPDATA%\EzProtec`. Apagar essa pasta cria outra identidade, e os colegas verão um contato novo.

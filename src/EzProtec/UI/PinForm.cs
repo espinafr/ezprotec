@@ -1,0 +1,156 @@
+using System.Drawing.Drawing2D;
+using EzProtec.Core;
+using EzProtec.Security;
+
+namespace EzProtec.UI;
+
+/// <summary>
+/// Teclado numérico para criar, digitar ou trocar o PIN. Aceita o mouse e o teclado do computador.
+/// Só usa controles, cores e fontes do Windows, para seguir o tema de cada PC como as outras janelas.
+/// Cada etapa pede um PIN; a última chama a ação, que devolve o motivo se ele não servir.
+/// </summary>
+internal sealed class PinForm : GuardedForm
+{
+    /// <param name="Check">Recebe o PIN digitado; null aceita e passa à próxima etapa.</param>
+    /// <param name="BackTo">Etapa para onde voltar quando recusado.</param>
+    internal sealed record Step(string Title, string Text, Func<string, string?> Check, int BackTo);
+
+    private const int Side = 24, Key = 72, Gap = 10, Inner = Key * 3 + Gap * 2;
+
+    private readonly Step[] _steps;
+    private readonly Label _title = Line(16, 28, 11, FontStyle.Bold);
+    private readonly Label _text = Line(42, 62, 9, FontStyle.Regular);
+    private readonly DotsBox _dots = new() { Bounds = new Rectangle(Side, 104, Inner, 50) };
+    private readonly Label _error = Line(158, 34, 9, FontStyle.Regular);
+    private readonly Button _ok;
+    private string _pin = "";
+    private int _step;
+
+    public PinForm(string title, IWin32Window? owner, Step[] steps, string? forgot = null)
+    {
+        _steps = steps;
+        Text = title;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        ShowInTaskbar = owner is null; // ao abrir o programa ainda não há ícone perto do relógio
+        StartPosition = owner is null ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
+        _error.ForeColor = Color.Firebrick;
+        Controls.AddRange([_title, _text, _dots, _error]);
+
+        const int top = 196;
+        for (var i = 0; i < 12; i++)
+        {
+            var label = i switch { 9 => "⌫", 10 => "0", 11 => "OK", _ => (i + 1).ToString() };
+            var button = new Button
+            {
+                Text = label, Bounds = new Rectangle(Side + i % 3 * (Key + Gap), top + i / 3 * (52 + Gap), Key, 52), TabStop = false,
+                UseVisualStyleBackColor = true, Font = new Font(Font.FontFamily, 12),
+            };
+            if (i == 9) { button.AccessibleName = "Apagar"; button.Click += (_, _) => Erase(); }
+            else if (i == 11) button.Click += (_, _) => Submit();
+            else button.Click += (_, _) => Type(label[0]);
+            Controls.Add(button);
+        }
+        _ok = Controls.OfType<Button>().Last();
+
+        var bottom = top + 4 * (52 + Gap);
+        if (forgot is not null)
+        {
+            var link = new LinkLabel
+            {
+                Text = forgot, Bounds = new Rectangle(Side, bottom + 2, Inner, 24), TextAlign = ContentAlignment.MiddleCenter,
+                TabStop = false,
+            };
+            link.LinkClicked += (_, _) => DialogResult = DialogResult.Retry;
+            Controls.Add(link);
+            bottom += 30;
+        }
+        ClientSize = new Size(Inner + Side * 2, bottom + 10);
+        GoTo(0, "");
+    }
+
+    private static Label Line(int top, int height, float size, FontStyle style) => new()
+    {
+        Bounds = new Rectangle(Side - 8, top, Inner + 16, height), TextAlign = ContentAlignment.MiddleCenter, Font = new Font(SystemFonts.MessageBoxFont!.FontFamily, size, style),
+    };
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        Activate();
+    }
+
+    private void GoTo(int step, string error)
+    {
+        _step = step;
+        _title.Text = _steps[step].Title;
+        _text.Text = _steps[step].Text;
+        _error.Text = error;
+        SetPin("");
+    }
+
+    private void SetPin(string pin)
+    {
+        _pin = pin;
+        _dots.Count = pin.Length;
+        _dots.Invalidate();
+        _ok.Enabled = pin.Length >= 4;
+    }
+
+    private void Type(char digit)
+    {
+        if (_pin.Length >= 8) return;
+        _error.Text = "";
+        SetPin(_pin + digit);
+    }
+
+    private void Erase() { if (_pin.Length > 0) SetPin(_pin[..^1]); }
+
+    private void Submit()
+    {
+        if (!Vault.IsValidPin(_pin)) { _error.Text = "Use de 4 a 8 números."; return; }
+        UseWaitCursor = true;
+        _error.Text = "";
+        Update(); // conferir o PIN é lento de propósito
+        var error = _steps[_step].Check(_pin);
+        UseWaitCursor = false;
+        if (error is not null) GoTo(_steps[_step].BackTo, error);
+        else if (_step + 1 < _steps.Length) GoTo(_step + 1, "");
+        else DialogResult = DialogResult.OK;
+    }
+
+    // Aqui, e não em KeyDown, para valer mesmo com um botão em foco.
+    protected override bool ProcessCmdKey(ref Message m, Keys key)
+    {
+        switch (key)
+        {
+            case >= Keys.D0 and <= Keys.D9: Type((char)('0' + (key - Keys.D0))); return true;
+            case >= Keys.NumPad0 and <= Keys.NumPad9: Type((char)('0' + (key - Keys.NumPad0))); return true;
+            case Keys.Back: Erase(); return true;
+            case Keys.Enter: Submit(); return true;
+            case Keys.Escape: DialogResult = DialogResult.Cancel; return true;
+            default: return base.ProcessCmdKey(ref m, key);
+        }
+    }
+
+    /// <summary>Uma bolinha por número digitado; o PIN em si nunca é desenhado.</summary>
+    private sealed class DotsBox : Control
+    {
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int Count { get; set; }
+
+        public DotsBox() => SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var scale = Width / (float)Inner;
+            g.FillRectangle(SystemBrushes.Window, ClientRectangle);
+            ControlPaint.DrawBorder3D(g, ClientRectangle, Border3DStyle.Sunken);
+            using var dot = new SolidBrush(SystemColors.WindowText);
+            float size = 10 * scale, step = 20 * scale, x = (Width - (Count - 1) * step - size) / 2;
+            for (var i = 0; i < Count; i++) g.FillEllipse(dot, x + i * step, (Height - size) / 2, size, size);
+        }
+    }
+}

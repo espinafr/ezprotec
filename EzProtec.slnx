@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EzProtec/EzProtec.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EzProtec.Tests/EzProtec.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,4 +1,4 @@
-# Ao enviar uma tag de versão (ex.: v0.3.0), testa, compila e publica o EzChat.exe em uma Release.
+# Ao enviar uma tag de versão (ex.: v0.3.0), testa, compila e publica o EzProtec.exe em uma Release.
 name: Release
 
 on:
@@ -23,14 +23,14 @@ jobs:
       - name: Conferir se a tag bate com a versão do projeto
         shell: pwsh
         run: |
-          $version = ([xml](Get-Content src/EzChat/EzChat.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          $version = ([xml](Get-Content src/EzProtec/EzProtec.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
           if ($env:GITHUB_REF_NAME -ne "v$version") {
-            throw "A tag $env:GITHUB_REF_NAME não corresponde a <Version>$version</Version> no EzChat.csproj."
+            throw "A tag $env:GITHUB_REF_NAME não corresponde a <Version>$version</Version> no EzProtec.csproj."
           }
 
       # A descoberta por broadcast depende da rede da máquina, então esse teste roda só localmente.
       - name: Testar
-        run: dotnet test tests/EzChat.Tests --nologo --filter "FullyQualifiedName!~Descoberta_automatica"
+        run: dotnet test tests/EzProtec.Tests --nologo --filter "FullyQualifiedName!~Descoberta_automatica"
 
       - name: Compilar
         shell: pwsh
@@ -41,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $hash = (Get-FileHash dist/EzChat.exe -Algorithm SHA256).Hash
-          $notes = "Para atualizar: com o EzChat aberto, abra este EzChat.exe e clique em **Atualizar**.`n`nSHA-256: ``$hash``"
-          gh release create $env:GITHUB_REF_NAME dist/EzChat.exe --title "EzChat $env:GITHUB_REF_NAME" --generate-notes --notes $notes
+          $hash = (Get-FileHash dist/EzProtec.exe -Algorithm SHA256).Hash
+          $notes = "Para atualizar: com o EzProtec aberto, abra este EzProtec.exe e clique em **Atualizar**.`n`nSHA-256: ``$hash``"
+          gh release create $env:GITHUB_REF_NAME dist/EzProtec.exe --title "EzProtec $env:GITHUB_REF_NAME" --generate-notes --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'Não foi possível criar a Release.' }
