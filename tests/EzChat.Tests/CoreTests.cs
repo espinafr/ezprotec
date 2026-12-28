@@ -255,6 +255,51 @@ public sealed class CoreTests : IDisposable
         await Until(() => a.IsOnline(sb.Identity.Id) && b.IsOnline(sa.Identity.Id), 20);
     }
 
+    [Fact]
+    public async Task Pacote_do_pong_chega_ao_outro_lado()
+    {
+        ChatStore sa = Store("alice"), sb = Store("bob");
+        using ChatNode a = new(sa), b = new(sb);
+        PongPacket? got = null;
+        b.PongReceived += (_, p) => got = p;
+        a.Start(0, false); b.Start(0, false);
+        await a.ConnectAsync(new IPEndPoint(IPAddress.Loopback, b.TcpPort));
+        await Until(() => a.IsOnline(sb.Identity.Id));
+        await a.SendPongAsync(sb.Identity.Id, new PongPacket("jogo", "state", [1.5f, 2]));
+        await Until(() => got is not null);
+        Assert.Equal(("jogo", "state"), (got!.Game, got.Action));
+        Assert.Equal([1.5f, 2], got.Data!);
+        await a.SendPongAsync(new string('0', 64), new PongPacket("jogo", "invite")); // off-line: não falha
+    }
+
+    [Fact]
+    public void Recorde_do_pong_sobrevive_a_reinicio_e_nunca_diminui()
+    {
+        var peer = new string('a', 64);
+        var store = Store("alice");
+        store.Upsert(peer, "Bob", null);
+        Assert.False(store.Notifications);
+        store.Notifications = true;
+        store.SavePongBest(peer, 12);
+        store.SavePongBest(peer, 5);
+        store.AddPongResult(peer, true);
+        store.AddPongResult(peer, false);
+        var contact = Store("alice").Find(peer)!;
+        Assert.True(Store("alice").Notifications);
+        Assert.Equal((12, 1, 1), (contact.PongBest, contact.PongWins, contact.PongLosses));
+    }
+
+    [Theory]
+    [InlineData("/pong", "pong", "/pong")]
+    [InlineData("/PONG agora", "pong", "/PONG agora")]
+    [InlineData("//pong", null, "/pong")]
+    [InlineData("oi /pong", null, "oi /pong")]
+    public void Comandos_sao_reconhecidos(string typed, string? command, string text)
+    {
+        Assert.Equal(command, ChatCommand.Parse(ref typed));
+        Assert.Equal(text, typed);
+    }
+
     [Theory]
     [InlineData("192.168.0.5", true)]
     [InlineData("10.1.2.3", true)]

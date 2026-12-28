@@ -8,6 +8,9 @@ using System.Text.Json;
 
 namespace EzChat.Core;
 
+/// <summary>Pacote do pong. Não é gravado nem reenviado: só vale para quem está on-line.</summary>
+public sealed record PongPacket(string Game, string Action, float[]? Data = null);
+
 /// <summary>
 /// Rede ponto a ponto, sem servidor. Um anúncio UDP em broadcast leva só o Id e a porta;
 /// todo o resto, inclusive o nome, passa pelo <see cref="SecureChannel"/>.
@@ -25,7 +28,7 @@ public sealed class ChatNode : IDisposable
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(25);
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(8);
 
-    internal sealed record Envelope(string Type, string? Id = null, string? Text = null, long Ts = 0);
+    internal sealed record Envelope(string Type, string? Id = null, string? Text = null, long Ts = 0, float[]? Data = null);
 
     private sealed class Link(SecureChannel channel)
     {
@@ -49,6 +52,7 @@ public sealed class ChatNode : IDisposable
     public event Action<string>? ContactChanged;
     public event Action<string, ChatMessage>? MessageAdded;
     public event Action<string, string>? MessageDelivered;
+    public event Action<string, PongPacket>? PongReceived;
 
     public int TcpPort { get; private set; }
     /// <summary>Preenchido se a descoberta automática não pôde ser iniciada.</summary>
@@ -100,6 +104,16 @@ public sealed class ChatNode : IDisposable
         _store.Add(contactId, message);
         MessageAdded?.Invoke(contactId, message);
         _ = FlushAsync(contactId);
+    }
+
+    /// <summary>Envia já, ou descarta se o contato estiver off-line.</summary>
+    public async Task SendPongAsync(string contactId, PongPacket packet)
+    {
+        Link? link;
+        lock (_links) link = _links.TryGetValue(contactId, out var list) ? list[^1] : null;
+        if (link is null) return;
+        try { await SendAsync(link, new Envelope("pong", packet.Game, packet.Action, Data: packet.Data)); }
+        catch (Exception e) when (IsLinkFailure(e)) { link.Channel.Dispose(); }
     }
 
     public async Task RenameAsync(string name)
@@ -243,6 +257,10 @@ public sealed class ChatNode : IDisposable
                 break;
             case "ack" when e.Id is not null:
                 if (_store.MarkDelivered(id, e.Id)) MessageDelivered?.Invoke(id, e.Id);
+                break;
+            case "pong" when e.Id is { Length: > 0 and <= 64 } && e.Text is { Length: <= 16 }
+                    && e.Data is (null or { Length: <= 16 }):
+                PongReceived?.Invoke(id, new PongPacket(e.Id!, e.Text!, e.Data));
                 break;
             case "hello":
                 _store.Upsert(id, e.Text ?? "", null);

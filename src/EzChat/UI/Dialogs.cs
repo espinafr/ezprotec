@@ -74,7 +74,7 @@ internal static class Dialogs
         finally { _showingError = false; }
     }
 
-    public static bool Confirm(IWin32Window owner, string text, string yes)
+    public static bool Confirm(IWin32Window? owner, string text, string yes)
     {
         using var form = new DialogForm("EzChat", owner);
         form.Label(text);

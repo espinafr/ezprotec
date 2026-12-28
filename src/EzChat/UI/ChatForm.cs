@@ -27,13 +27,29 @@ internal sealed class ChatForm : GuardedForm
     private readonly Button _send = new() { Dock = DockStyle.Right, Width = 75, Text = "&Enviar", UseVisualStyleBackColor = true };
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
 
+    private readonly FlowLayoutPanel _invite = new()
+    {
+        Dock = DockStyle.Top, AutoSize = true, Visible = false, BackColor = SystemColors.Info, Padding = new Padding(2),
+    };
+    private readonly Label _inviteText = new() { AutoSize = true, Margin = new Padding(4, 8, 8, 0), ForeColor = SystemColors.InfoText };
+    private readonly (string Name, string Help, Action Run)[] _commands;
+
     public event Action? ContactEdited;
+    public event Action? PongRequested;
+    public event Action<bool>? InviteAnswered;
 
     public ChatForm(ChatStore store, ChatNode node, string id)
     {
         _store = store;
         _node = node;
         _id = id;
+        _commands =
+        [
+            ("ajuda", "mostra esta lista", ShowHelp),
+            ("pong", "convida para uma partida de ping-pong", RequestPong),
+            ("recorde", "mostra os recordes do pong", ShowRecords),
+            ("verificar", "abre o código de segurança", Verify),
+        ];
         // O título aparece na barra de tarefas, que pode ser capturada; por isso não leva o nome.
         Text = "EzChat - Conversa";
         ClientSize = new Size(380, 400);
@@ -43,10 +59,7 @@ internal sealed class ChatForm : GuardedForm
         var header = new Panel { Dock = DockStyle.Top, Height = 50 };
         _name.Font = new Font(Font, FontStyle.Bold);
         header.Controls.AddRange([_name, _notice]);
-        _notice.LinkClicked += (_, _) =>
-        {
-            if (_store.Find(_id) is { } c && Dialogs.Verify(this, _store, c)) ContactEdited?.Invoke();
-        };
+        _notice.LinkClicked += (_, _) => Verify();
 
         var historyFrame = new Panel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.Fixed3D };
         historyFrame.Controls.Add(_history);
@@ -61,7 +74,15 @@ internal sealed class ChatForm : GuardedForm
         var status = new StatusStrip();
         status.Items.Add(_status);
         var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6, 0, 6, 4) };
-        body.Controls.AddRange([historyFrame, bottom]);
+        _invite.Controls.Add(_inviteText);
+        _invite.SetFlowBreak(_inviteText, true);
+        foreach (var (text, accept) in new[] { ("Jogar", true), ("Recusar", false) })
+        {
+            var button = new Button { Text = text, AutoSize = true, UseVisualStyleBackColor = true };
+            button.Click += (_, _) => InviteAnswered?.Invoke(accept);
+            _invite.Controls.Add(button);
+        }
+        body.Controls.AddRange([historyFrame, _invite, bottom]);
         Controls.AddRange([body, header, status]);
 
         _send.Click += (_, _) => SendInput();
@@ -86,9 +107,57 @@ internal sealed class ChatForm : GuardedForm
     {
         var text = _input.Text.Trim();
         if (text == "") return;
+        if (ChatCommand.Parse(ref text) is { } name)
+        {
+            var command = Array.Find(_commands, c => c.Name == name);
+            if (command.Run is null)
+            {
+                WriteNote($"O comando /{name} não existe. Digite /ajuda para ver a lista, ou comece com // para enviar o texto assim mesmo.");
+                return;
+            }
+            _input.Clear();
+            command.Run();
+            return;
+        }
         _node.Send(_id, text); // se a gravação falhar, o texto continua na caixa
         _input.Clear();
         RefreshStatus();
+    }
+
+    private void Verify()
+    {
+        if (_store.Find(_id) is { } c && Dialogs.Verify(this, _store, c)) ContactEdited?.Invoke();
+    }
+
+    private void ShowHelp() => WriteNote("Comandos:\n" + string.Join("\n", _commands.Select(c => $"/{c.Name} - {c.Help}")));
+
+    private void RequestPong()
+    {
+        if (_node.IsOnline(_id)) PongRequested?.Invoke();
+        else WriteNote("Para jogar pong, a pessoa precisa estar on-line.");
+    }
+
+    private void ShowRecords()
+    {
+        var played = _store.Contacts.Where(c => c.PongBest > 0 || c.PongWins + c.PongLosses > 0)
+            .OrderByDescending(c => c.PongBest).ToList();
+        WriteNote(played.Count == 0 ? "Ainda não há recordes. Digite /pong para jogar."
+            : "Recordes do pong (maior troca de bola):\n" + string.Join("\n", played.Select((c, i) =>
+                $"{i + 1}. {c.Name}: {PongForm.Hits(c.PongBest)}, você {c.PongWins} x {c.PongLosses}")));
+    }
+
+    public void ShowInvite(bool visible)
+    {
+        _inviteText.Text = $"{_store.Find(_id)?.Name} chamou você para um pong.";
+        _invite.Visible = visible;
+    }
+
+    /// <summary>Aviso do próprio programa: só aparece aqui e não fica no histórico.</summary>
+    public void WriteNote(string text)
+    {
+        Write(text + "\n", SystemColors.GrayText, FontStyle.Italic, 0);
+        _history.SelectionStart = _history.TextLength;
+        _history.ScrollToCaret();
     }
 
     public void LoadHistory()

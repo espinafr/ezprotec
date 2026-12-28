@@ -21,6 +21,10 @@ internal static class Program
             ? new string([.. args[at + 1].Where(char.IsAsciiLetterOrDigit).Take(32)]) : "";
         var folder = profile == "" ? "EzChat" : "EzChat-" + profile;
 
+        var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder);
+        try { if (Updater.Run(dataDir, args)) return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* sem atualização; abre normalmente */ }
+
         using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{folder}-mostrar", out var first);
         if (!first)
         {
@@ -31,8 +35,7 @@ internal static class Program
         ChatStore store;
         try
         {
-            store = ChatStore.Open(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder));
+            store = ChatStore.Open(dataDir);
         }
         catch (Exception e) when (e is CryptographicException or IOException or UnauthorizedAccessException or JsonException)
         {

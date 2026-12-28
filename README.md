@@ -12,7 +12,22 @@ Um único `.exe` nativo, com o .NET embutido. Não há servidor: os computadores
 4. Clique em **Verificar** e compare o código com a pessoa, pessoalmente ou por telefone.
 
 Fechar a janela deixa o programa perto do relógio, recebendo mensagens. Para encerrar: Sistema > Sair.
+O ícone ali ganha um ponto vermelho quando há algo não lido. As notificações do Windows vêm desligadas,
+porque aparecem em capturas de tela; para ligar, marque Sistema > Mostrar notificações do Windows.
 Mensagens para quem está off-line ficam guardadas no seu PC e seguem quando os dois estiverem abertos.
+
+### Comandos
+
+Digite na conversa: `/ajuda`, `/pong`, `/recorde` ou `/verificar`. Para enviar um texto que começa com barra, use `//`.
+
+`/pong` convida a pessoa para uma partida em outra janela. Mouse, setas ou W/S movem a raquete, e ganha quem fizer 7 pontos.
+O recorde é a maior troca de bola com cada contato. Os dois precisam da versão 0.2.0 ou mais nova.
+
+### Atualizar um PC que já tem o EzChat
+
+Com o EzChat antigo aberto, abra o `EzChat.exe` novo (de um pen drive ou pasta compartilhada) e clique em **Atualizar**.
+Ele troca o programa no mesmo lugar e reabre. Nome, contatos e conversas continuam.
+A partir da 0.2.0, funciona também com o antigo fechado.
 
 ### Alguém não aparece
 
@@ -48,6 +63,9 @@ Em suporte remoto (AnyDesk, TeamViewer), quem acessa não vai enxergar o EzChat.
 Os dados ficam em `%LOCALAPPDATA%\EzChat`. Apagar essa pasta cria outra identidade, e os colegas verão um contato novo.
 
 ## Desenvolver
+
+Para a atualização ser oferecida, aumente `<Version>` em `src/EzChat/EzChat.csproj` antes de publicar.
+A versão atual fica em `dist`, e a anterior é guardada em `dist\<versão>`.
 
 ```powershell
 dotnet test

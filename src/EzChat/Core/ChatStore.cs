@@ -17,6 +17,11 @@ public sealed class Contact
     public int Unread { get; set; }
     /// <summary>Endereço "ip:porta" digitado pelo usuário, para redes sem broadcast entre si.</summary>
     public string? ManualEndpoint { get; set; }
+
+    /// <summary>Maior sequência de rebatidas no pong com este contato.</summary>
+    public int PongBest { get; set; }
+    public int PongWins { get; set; }
+    public int PongLosses { get; set; }
 }
 
 public sealed record ChatMessage(string Id, bool Mine, string Text, long Ts)
@@ -34,7 +39,7 @@ public sealed class ChatStore
     private static readonly byte[] Entropy = "EzChat identity v1"u8.ToArray();
 
     internal sealed class KeyFile { public byte[] Identity { get; set; } = []; public byte[] Storage { get; set; } = []; }
-    internal sealed class State { public string MyName { get; set; } = ""; public List<Contact> Contacts { get; set; } = []; }
+    internal sealed class State { public string MyName { get; set; } = ""; public bool Notifications { get; set; } public List<Contact> Contacts { get; set; } = []; }
     internal sealed record Record(string Kind, string Id, bool Mine = false, string Text = "", long Ts = 0);
 
     private readonly Lock _gate = new();
@@ -86,6 +91,13 @@ public sealed class ChatStore
         set { lock (_gate) { _state.MyName = CleanName(value); SaveState(); } }
     }
 
+    /// <summary>Notificações do Windows; desligadas por padrão porque aparecem em capturas de tela.</summary>
+    public bool Notifications
+    {
+        get { lock (_gate) return _state.Notifications; }
+        set { lock (_gate) { _state.Notifications = value; SaveState(); } }
+    }
+
     public List<Contact> Contacts { get { lock (_gate) return [.. _state.Contacts]; } }
 
     public Contact? Find(string id) { lock (_gate) return _state.Contacts.Find(c => c.Id == id); }
@@ -112,6 +124,8 @@ public sealed class ChatStore
     public void SetVerified(string id, bool verified) => Change(id, c => c.Verified = verified);
     public void AddContact(string id) => Change(id, c => c.Added = true);
     public void RemoveContact(string id) => Change(id, c => { c.Added = false; c.ManualEndpoint = null; });
+    public void SavePongBest(string id, int rally) => Change(id, c => c.PongBest = Math.Max(c.PongBest, rally));
+    public void AddPongResult(string id, bool won) => Change(id, c => { if (won) c.PongWins++; else c.PongLosses++; });
     public void MarkRead(string id) => Change(id, c => c.Unread = 0);
 
     private void Change(string id, Action<Contact> change)

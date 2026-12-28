@@ -12,6 +12,8 @@ internal sealed class MainForm : GuardedForm
     private readonly ChatStore _store;
     private readonly ChatNode _node;
     private readonly Dictionary<string, ChatForm> _chats = [];
+    private readonly PongLobby _pong;
+    private DateTime _lastInviteAlert;
 
     private readonly Label _me = new() { AutoSize = true, Location = new Point(10, 8) };
     private readonly Label _address = new() { AutoSize = true, Location = new Point(10, 32), ForeColor = SystemColors.GrayText };
@@ -25,6 +27,7 @@ internal sealed class MainForm : GuardedForm
     private readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly NotifyIcon _tray = new() { Text = "EzChat", Visible = true };
     private readonly System.Windows.Forms.Timer _guardTimer = new() { Interval = 5000 };
+    private readonly Icon _alertIcon;
     private Font? _bold;
     private bool _exiting, _trayHintShown;
 
@@ -32,6 +35,7 @@ internal sealed class MainForm : GuardedForm
     {
         _store = store;
         _node = node;
+        _pong = new PongLobby(store, node);
         Text = "EzChat";
         ClientSize = new Size(270, 440);
         MinimumSize = new Size(220, 260);
@@ -42,6 +46,9 @@ internal sealed class MainForm : GuardedForm
         system.DropDownItems.Add("Alterar meu &nome...", null, OnRename);
         system.DropDownItems.Add("&Conectar por endereço IP...", null, OnConnect);
         system.DropDownItems.Add(new ToolStripSeparator());
+        var notify = new ToolStripMenuItem("&Mostrar notificações do Windows") { Checked = store.Notifications, CheckOnClick = true };
+        notify.CheckedChanged += (_, _) => _store.Notifications = notify.Checked;
+        system.DropDownItems.Add(notify);
         system.DropDownItems.Add("&Sair", null, (_, _) => Exit());
         var help = new ToolStripMenuItem("Aj&uda");
         help.DropDownItems.Add("Não encontro um colega...", null, (_, _) => Dialogs.Notice(this,
@@ -75,6 +82,7 @@ internal sealed class MainForm : GuardedForm
         trayMenu.Items.Add("Sair", null, (_, _) => Exit());
         ScreenGuard.Protect(trayMenu);
         _tray.Icon = Icon;
+        _alertIcon = WithRedDot(Icon!);
         _tray.ContextMenuStrip = trayMenu;
         _tray.DoubleClick += (_, _) => ShowFromTray();
         _tray.BalloonTipClicked += (_, _) => ShowFromTray();
@@ -91,7 +99,10 @@ internal sealed class MainForm : GuardedForm
         base.OnLoad(e);
         _bold = new Font(_list.Font, FontStyle.Bold);
         _list.SmallImageList = StatusImages();
-        _node.ContactChanged += id => Post(() => RefreshContact(id));
+        _node.ContactChanged += id => Post(() => { _pong.OnContactChanged(id); RefreshContact(id); });
+        _node.PongReceived += (id, packet) => Post(() => _pong.OnPacket(id, packet));
+        _pong.InviteChanged += OnInvite;
+        _pong.Note += (id, text) => { if (_chats.TryGetValue(id, out var chat)) chat.WriteNote(text); };
         _node.MessageAdded += (id, m) => Post(() => OnMessage(id, m));
         _node.MessageDelivered += (id, _) => Post(() => { if (_chats.TryGetValue(id, out var chat)) chat.RefreshStatus(); });
         _node.Start();
@@ -154,16 +165,17 @@ internal sealed class MainForm : GuardedForm
         _list.Items.Clear();
         foreach (var (c, online) in shown)
         {
-            var item = new ListViewItem(c.Unread > 0 ? $"{c.Name} ({c.Unread})" : c.Name, online ? 0 : 1)
+            var item = new ListViewItem((c.Unread > 0 ? $"{c.Name} ({c.Unread})" : c.Name) + (_pong.HasInvite(c.Id) ? " - quer jogar" : ""), online ? 0 : 1)
             {
                 Tag = c.Id, Group = c.Added ? _contacts : _nearby, Selected = c.Id == selected,
                 ForeColor = online || c.Unread > 0 ? SystemColors.WindowText : SystemColors.GrayText,
             };
-            if (c.Unread > 0) item.Font = _bold;
+            if (c.Unread > 0 || _pong.HasInvite(c.Id)) item.Font = _bold;
             _list.Items.Add(item);
         }
         _list.EndUpdate();
         FitColumn();
+        _tray.Icon = _store.Contacts.Any(c => c.Unread > 0 || _pong.HasInvite(c.Id)) ? _alertIcon : Icon;
     }
 
     private void UpdateHeader()
@@ -186,7 +198,10 @@ internal sealed class MainForm : GuardedForm
             chat.ContactEdited += () => RefreshContact(id);
             chat.FormClosed += (_, _) => _chats.Remove(id);
             chat.Activated += (_, _) => MarkRead(id);
+            chat.PongRequested += () => _pong.Request(id);
+            chat.InviteAnswered += accept => _pong.Answer(id, accept);
             chat.Show();
+            chat.ShowInvite(_pong.HasInvite(id));
         }
         if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;
         chat.Activate();
@@ -211,7 +226,23 @@ internal sealed class MainForm : GuardedForm
         if (chat is not null) Flash(chat);
         else if (Visible) Flash(this);
         // Sem nome nem texto: a notificação é do Windows e apareceria numa captura.
-        if (chat is null) _tray.ShowBalloonTip(3000, "EzChat", "Você recebeu uma nova mensagem.", ToolTipIcon.None);
+        if (chat is null) Notify("Você recebeu uma nova mensagem.");
+    }
+
+    private void OnInvite(string id, bool pending)
+    {
+        RefreshList();
+        _chats.TryGetValue(id, out var chat);
+        chat?.ShowInvite(pending);
+        // No máximo um alerta a cada 10 s, para ninguém incomodar repetindo convites.
+        if (!pending || (chat is not null && ActiveForm == chat) || DateTime.UtcNow - _lastInviteAlert < TimeSpan.FromSeconds(10)) return;
+        _lastInviteAlert = DateTime.UtcNow;
+        if (chat is not null) Flash(chat);
+        else
+        {
+            if (Visible) Flash(this);
+            Notify("Você recebeu um convite para jogar.");
+        }
     }
 
     private async void OnRename(object? sender, EventArgs e)
@@ -267,13 +298,32 @@ internal sealed class MainForm : GuardedForm
         Hide();
         if (_trayHintShown) return;
         _trayHintShown = true;
-        _tray.ShowBalloonTip(3000, "EzChat", "O EzChat continua aberto aqui. Para encerrar, use Sistema > Sair.", ToolTipIcon.None);
+        Notify("O EzChat continua aberto aqui. Para encerrar, use Sistema > Sair.");
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing) { _tray.Dispose(); _guardTimer.Dispose(); _bold?.Dispose(); }
         base.Dispose(disposing);
+    }
+
+    private void Notify(string text)
+    {
+        if (_store.Notifications) _tray.ShowBalloonTip(3000, "EzChat", text, ToolTipIcon.None);
+    }
+
+    /// <summary>Ícone perto do relógio quando há algo não lido: avisa sem notificação.</summary>
+    private static Icon WithRedDot(Icon icon)
+    {
+        using var bitmap = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.DrawIcon(icon, new Rectangle(0, 0, 32, 32));
+            g.FillEllipse(Brushes.White, 14, 14, 18, 18);
+            g.FillEllipse(Brushes.Red, 16, 16, 15, 15);
+        }
+        return Icon.FromHandle(bitmap.GetHicon()); // criado uma vez, dura até o programa encerrar
     }
 
     private ImageList StatusImages()
