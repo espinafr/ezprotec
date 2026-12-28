@@ -43,7 +43,7 @@ public sealed class ChatNode : IDisposable
     private readonly Dictionary<string, List<Link>> _links = [];
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _outbox = new();
     private readonly ConcurrentDictionary<string, bool> _dialing = new();
-    private readonly ConcurrentDictionary<string, DateTime> _waitingSince = new();
+    private readonly ConcurrentDictionary<string, long> _waitingSince = new();
     private readonly SemaphoreSlim _pendingInbound = new(64, 64);
     private readonly byte[] _myId;
     private TcpListener? _listener;
@@ -364,8 +364,8 @@ public sealed class ChatNode : IDisposable
 
         // O menor Id disca. O outro só tenta depois de um tempo, caso um firewall bloqueie o primeiro.
         var iDial = string.CompareOrdinal(_store.Identity.Id, id) < 0;
-        var since = _waitingSince.GetOrAdd(id, DateTime.UtcNow);
-        if (iDial || DateTime.UtcNow - since > TimeSpan.FromSeconds(8))
+        var since = _waitingSince.GetOrAdd(id, Environment.TickCount64);
+        if (iDial || Environment.TickCount64 - since > 8000)
             _ = DialInBackground(id, new IPEndPoint(address, port), null);
     }
 

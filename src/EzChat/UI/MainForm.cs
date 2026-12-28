@@ -13,7 +13,7 @@ internal sealed class MainForm : GuardedForm
     private readonly ChatNode _node;
     private readonly Dictionary<string, ChatForm> _chats = [];
     private readonly PongLobby _pong;
-    private DateTime _lastInviteAlert;
+    private long _lastInviteAlert = long.MinValue / 2;
 
     private readonly Label _me = new() { AutoSize = true, Location = new Point(10, 8) };
     private readonly Label _address = new() { AutoSize = true, Location = new Point(10, 32), ForeColor = SystemColors.GrayText };
@@ -28,6 +28,8 @@ internal sealed class MainForm : GuardedForm
     private readonly NotifyIcon _tray = new() { Text = "EzChat", Visible = true };
     private readonly System.Windows.Forms.Timer _guardTimer = new() { Interval = 5000 };
     private readonly Icon _alertIcon;
+    private readonly ClockSwitch _clock;
+    private readonly ToolStripMenuItem _clockItem = new("Corrigir &hora");
     private Font? _bold;
     private bool _exiting, _trayHintShown;
 
@@ -36,6 +38,9 @@ internal sealed class MainForm : GuardedForm
         _store = store;
         _node = node;
         _pong = new PongLobby(store, node);
+        _clock = new ClockSwitch(store.Folder);
+        _clockItem.Checked = _clock.IsOn;
+        _clockItem.Click += OnClock;
         Text = "EzChat";
         ClientSize = new Size(270, 440);
         MinimumSize = new Size(220, 260);
@@ -46,6 +51,8 @@ internal sealed class MainForm : GuardedForm
         system.DropDownItems.Add("Alterar meu &nome...", null, OnRename);
         system.DropDownItems.Add("&Conectar por endereço IP...", null, OnConnect);
         system.DropDownItems.Add(new ToolStripSeparator());
+        system.DropDownItems.Add(_clockItem);
+        system.DropDownItems.Add("Na&vegador protegido", null, (_, _) => new BrowserForm(Path.Combine(store.Folder, "navegador")).Show());
         var notify = new ToolStripMenuItem("&Mostrar notificações do Windows") { Checked = store.Notifications, CheckOnClick = true };
         notify.CheckedChanged += (_, _) => _store.Notifications = notify.Checked;
         system.DropDownItems.Add(notify);
@@ -235,14 +242,24 @@ internal sealed class MainForm : GuardedForm
         _chats.TryGetValue(id, out var chat);
         chat?.ShowInvite(pending);
         // No máximo um alerta a cada 10 s, para ninguém incomodar repetindo convites.
-        if (!pending || (chat is not null && ActiveForm == chat) || DateTime.UtcNow - _lastInviteAlert < TimeSpan.FromSeconds(10)) return;
-        _lastInviteAlert = DateTime.UtcNow;
+        if (!pending || (chat is not null && ActiveForm == chat) || Environment.TickCount64 - _lastInviteAlert < 10_000) return;
+        _lastInviteAlert = Environment.TickCount64;
         if (chat is not null) Flash(chat);
         else
         {
             if (Visible) Flash(this);
             Notify("Você recebeu um convite para jogar.");
         }
+    }
+
+    private async void OnClock(object? sender, EventArgs e)
+    {
+        _clockItem.Enabled = false;
+        var error = await _clock.ToggleAsync();
+        if (IsDisposed) return;
+        _clockItem.Enabled = true;
+        _clockItem.Checked = _clock.IsOn;
+        if (error is not null) Dialogs.Notice(this, error);
     }
 
     private async void OnRename(object? sender, EventArgs e)
@@ -303,7 +320,7 @@ internal sealed class MainForm : GuardedForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _tray.Dispose(); _guardTimer.Dispose(); _bold?.Dispose(); }
+        if (disposing) { _clock.Dispose(); _tray.Dispose(); _guardTimer.Dispose(); _bold?.Dispose(); }
         base.Dispose(disposing);
     }
 

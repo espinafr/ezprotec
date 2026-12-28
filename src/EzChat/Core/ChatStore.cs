@@ -49,6 +49,7 @@ public sealed class ChatStore
     private readonly Dictionary<string, List<ChatMessage>> _history = [];
 
     public Identity Identity { get; }
+    public string Folder => _dir;
 
     private ChatStore(string dir, KeyFile keys)
     {

@@ -10,6 +10,12 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is [ClockSwitch.HelperArgument, var pipe])
+        {
+            ClockSwitch.RunHelper(pipe);
+            return;
+        }
+
         ApplicationConfiguration.Initialize();
         // O aviso de erro padrão do WinForms é uma janela sem proteção contra captura; este é o nosso.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

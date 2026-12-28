@@ -1,0 +1,47 @@
+# Ao enviar uma tag de versão (ex.: v0.3.0), testa, compila e publica o EzChat.exe em uma Release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # O app só oferece atualização quando a versão dentro do .exe aumenta.
+      - name: Conferir se a tag bate com a versão do projeto
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/EzChat/EzChat.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            throw "A tag $env:GITHUB_REF_NAME não corresponde a <Version>$version</Version> no EzChat.csproj."
+          }
+
+      # A descoberta por broadcast depende da rede da máquina, então esse teste roda só localmente.
+      - name: Testar
+        run: dotnet test tests/EzChat.Tests --nologo --filter "FullyQualifiedName!~Descoberta_automatica"
+
+      - name: Compilar
+        shell: pwsh
+        run: ./publicar.ps1
+
+      - name: Criar a Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $hash = (Get-FileHash dist/EzChat.exe -Algorithm SHA256).Hash
+          $notes = "Para atualizar: com o EzChat aberto, abra este EzChat.exe e clique em **Atualizar**.`n`nSHA-256: ``$hash``"
+          gh release create $env:GITHUB_REF_NAME dist/EzChat.exe --title "EzChat $env:GITHUB_REF_NAME" --generate-notes --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível criar a Release.' }

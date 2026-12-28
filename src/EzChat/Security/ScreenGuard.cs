@@ -104,5 +104,8 @@ public class GuardedForm : Form
             _blocked.Dispose();
             _blocked = null;
         }
+        OnGuardChecked();
     }
+
+    protected virtual void OnGuardChecked() { }
 }

@@ -29,6 +29,20 @@ Com o EzChat antigo aberto, abra o `EzChat.exe` novo (de um pen drive ou pasta c
 Ele troca o programa no mesmo lugar e reabre. Nome, contatos e conversas continuam.
 A partir da 0.2.0, funciona também com o antigo fechado.
 
+### Navegador protegido
+
+Sistema > Navegador protegido abre páginas em uma janela que não aparece em capturas. Usa o Edge WebView2 do próprio
+Windows (já vem no 11; em alguns PCs com Windows 10 precisa ser instalado). Digite um endereço ou uma busca.
+Páginas não podem usar câmera, microfone, localização nem notificações. O login fica salvo em `%LOCALAPPDATA%\EzChat\navegador`.
+Diálogos do próprio Windows, como o de escolher um arquivo para enviar, não são protegidos.
+
+### Corrigir hora
+
+Sistema > Corrigir hora muda o relógio do Windows para 19h. Clicar de novo volta para a hora original mais o tempo que passou.
+O Windows pede confirmação de administrador no primeiro uso a cada vez que o EzChat é aberto.
+Fechar o EzChat **não** desfaz a mudança: a opção continua marcada e pode ser desfeita depois, até após reiniciar o PC.
+Enquanto a hora está mudada, as mensagens enviadas e os outros programas também usam a hora alterada.
+
 ### Alguém não aparece
 
 A busca usa UDP 48800 (broadcast) e a conversa usa TCP 48801. Se o aviso do firewall foi recusado,
@@ -73,6 +87,18 @@ dotnet test
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File publicar.ps1
+```
+
+### Lançar uma versão no GitHub
+
+Aumente `<Version>` no `EzChat.csproj`, faça o commit e envie a tag com o mesmo número. O GitHub testa, compila e anexa o `EzChat.exe` à Release:
+
+```powershell
+git tag v0.3.0
+```
+
+```powershell
+git push origin main v0.3.0
 ```
 
 `EzChat.exe --perfil teste` abre um segundo usuário no mesmo PC.
